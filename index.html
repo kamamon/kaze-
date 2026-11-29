@@ -5080,7 +5080,7 @@ const Tavern = {
   async hire(h) {
     if (!(await yn(`${Art.por(h, 96) || ic(h)} <b>${h.name}</b>を ${fmt(h.fee)}G で仲間にしますか?${h.bio && Art.porId(h) ? '\n<small>' + esc(h.bio) + '</small>' : ''}`))) return;
     G.gold -= h.fee; G.hires[h.key] = 1; const c = newChar({ name: h.name, emoji: h.emoji, sex: h.sex, job: DB.jobs[h.job] ? h.job : 'commoner', lv: h.lv, pers: h.pers, comp: h.comp || null, tactic: 'balance', race: h.race });
-    const sg = starterGear(c, clamp(eqTier(h.lv) - 1, 0, 11)); if (sg[0]) c.eq.w = sg[0]; if (sg[1]) c.eq.b = sg[1]; fullHeal(c);
+    const sg = starterGear(c, clamp(eqTier(h.lv) - 1, 0, 11)); if (sg[0]) c.eq.w = sg[0]; if (sg[1]) c.eq.b = sg[1]; Life34.onHire(c,h); fullHeal(c);
     if (G.party.length < (Oath.has('solo') ? 1 : 4)) G.party.push(c.id); else G.reserve.push(c.id);
     await say(`${h.name}が仲間に加わった!` + (G.party.includes(c.id) ? '\n<small>仲間は「作戦」に従って自分で戦う。メニュー→仲間・作戦で「めいれいする」にすれば、自分で指示できる。</small>' : '\n<small>(控えに入った)</small>'));
   }
@@ -5216,7 +5216,7 @@ const Smith = {
       sc.head('武具を作る', fmt(G.gold) + 'G'); sc.tabs(TIER_M.slice(0, maxT + 1), t, i => t = i); sc.tabs(CATS.map(c => c[0]), cat, i => cat = i);
       const mat = t === 0 ? 'wood' : 'ore' + t; sc.p(`<small>素材:${DB.items[mat].name}(所持 <b>${have(mat)}</b>)</small>`);
       CATS[cat][1].forEach(p => { const it = DB.items[p + t]; if (!it) return; const need = it.slot === 'w' ? 3 : it.slot === 'b' ? 4 : 2, cost = Math.floor(it.price * .1);
-        sc.btn(iname(it), async () => { take(mat, need); G.gold -= cost; addMin(120); const sk = Smith.skill(); let id = it.id; if (chance(clamp(sk / 4, 0, 60))) id += '+' + rint(1, 1 + Math.floor(sk / 40)); give(id); G.life.forge++; G.stat.craft++; Work.gain('forge', (2 + t * .8) * (1 + .5 * (item(id).plus || 0)), { slot: it.slot }); toast(`「${item(id).name}」ができた!` + (id !== it.id ? '(会心の出来!)' : '')); checkTitles(); }, { r: fmt(cost) + 'G', sub: `${esc(it.desc)}・素材×${need}`, dis: have(mat) < need || G.gold < cost }); });
+        sc.btn(iname(it), async () => { take(mat, need); G.gold -= cost; addMin(120); const sk = Smith.skill(); let id = it.id; if (chance(clamp(sk / 4, 0, 60))) id += '+' + rint(1, 1 + Math.floor(sk / 40)); const critical=id!==it.id; id=SL34.forgeQuality(id,sk,Math.random(),critical); give(id); G.life.forge++; G.stat.craft++; Work.gain('forge', (2 + t * .8) * (1 + .5 * (item(id).plus || 0)), { slot: it.slot }); toast(`「${item(id).name}」ができた!` + (critical ? '(会心の出来!)' : '')); checkTitles(); }, { r: fmt(cost) + 'G', sub: `${esc(it.desc)}・素材×${need}`, dis: have(mat) < need || G.gold < cost }); });
     });
   }
 };
@@ -9323,7 +9323,7 @@ const Life34={
     town.last=G.day;return M;
   },
   advance(p,day){if(day<=p.last)return;const a=Math.floor((day-p.born)/360);
-    if(!p.special&&a>=p.life){const at=p.born+p.life*360,old=Object.assign({},p),n={k:p.kind,hx:p.home[0],hy:p.home[1],race:p.race};const q=this.profile(n,p.id,p.gen+1,at,old);q.family=old.family;q.friends=old.friends;Object.assign(p,q);this.advance(p,day);return;}
+    if(!p.special&&a>=p.life){const at=p.born+p.life*360,old=Object.assign({},p),n={k:p.kind,hx:p.home[0],hy:p.home[1],race:p.race};const q=this.profile(n,p.id,p.gen+1,at,old);q.family=old.family;q.friends=old.friends;delete p.partner;delete p.parents;delete p.giftDay;delete p.recognized;if(old.job!=='commoner'&&old.career>=15&&hstr(old.id+':'+q.gen)%3!==0){q.job=old.job;q.work=old.work;q.fac=old.fac;q.history.push(old.work+'の家業を受け継いだ');}Object.assign(p,q);this.advance(p,day);return;}
     const adult=p.born+16*360,retire=p.born+65*360,cycles=Math.max(0,Math.floor((Math.min(day,retire)-adult)/7)-Math.floor((Math.max(p.last,adult)-adult)/7)),oldCareer=p.career;p.career=Math.min(9999,p.career+cycles);p.wealth=Math.min(999999,p.wealth+cycles*(2+hstr(p.id)%7));[[15,'一人前になった'],[60,'熟練者になった'],[180,'地域の名士になった']].forEach(([v,txt])=>{if(oldCareer<v&&p.career>=v)p.history.push(txt);});if(p.last<retire&&day>=retire)p.history.push('65歳で日々の仕事を退いた');p.history=p.history.slice(-8);
     if(p.kind==='kid'&&a>=16&&p.job==='commoner'){const role=this.roles[hstr(p.id)%this.roles.length];p.job=role[0];p.work=role[1];p.fac=role[2];p.history.push('16歳で'+role[1]+'の道へ進んだ');}p.last=day;
   },
@@ -9350,14 +9350,14 @@ const Life34={
     for(let i=0;i<q.length&&i<180;i++){const [x,y,first]=q[i],ds=Math.abs(x-tx)+Math.abs(y-ty);if(ds<dist){dist=ds;best=first;if(!ds)break;}DIRV.forEach(([dx,dy],d)=>{const nx=x+dx,ny=y+dy,k=ny*M.W+nx;if(!seen.has(k)&&ok(nx,ny)){seen.add(k);q.push([nx,ny,first<0?d:first]);}});}
     if(best>=0){const [dx,dy]=DIRV[best];n.d=best;n.x+=dx;n.y+=dy;n.tw={dx,dy,t0:performance.now()};}
   },
-  directory(s){UI.open(sc=>{sc.head('住民の暮らし',esc(s.name));const D=this.data(),town=D.towns[s.id];if(!town){sc.p('町を歩くと住民の記録が作られる。');return;}const people=Object.values(town.people);sc.p('<small>'+people.length+'人・'+dateStr()+' '+timeStr()+'・住民は訪れていない日も成長する。</small>');people.forEach(p=>{this.advance(p,G.day);sc.btn(this.describe(p),()=>say(this.describe(p)+'\n世帯: '+(this.familyOf(p,town).join('、')||'なし')+'\n経歴: '+p.history.map(esc).join('、')+(p.past.length?'\n先代: '+p.past.map(q=>esc(q.name)).join('、'):'')));});});},
+  directory(s){UI.open(sc=>{sc.head('住民の暮らし',esc(s.name));const D=this.data(),town=D.towns[s.id];if(!town){sc.p('町を歩くと住民の記録が作られる。');return;}const people=Object.values(town.people);sc.p('<small>'+people.length+'人・'+dateStr()+' '+timeStr()+'・住民は訪れていない日も成長する。</small>');sc.btn('身分に応じた地域交流',()=>this.socialEvent(s));people.forEach(p=>{this.advance(p,G.day);sc.btn(this.describe(p),()=>say(this.describe(p)+'\n世帯: '+(this.familyOf(p,town).join('、')||'なし')+'\n経歴: '+p.history.map(esc).join('、')+(p.past.length?'\n先代: '+p.past.map(q=>esc(q.name)).join('、'):'')));});});},
   adventurers(){const D=this.data();if(!D.adventurers.length&&W){W.sites.filter(s=>s.type==='capital').forEach(s=>{for(let i=0;i<3;i++){const id='sl34adv:'+s.id+':'+i,r=this.random(id),sex=r()<.5?'m':'f',names=sex==='m'?NAMES_M:NAMES_F;D.adventurers.push({id,name:names[Math.floor(r()*names.length)]+'・'+['銀翼','蒼星','翠風'][i],sex,pers:Object.keys(PERS)[Math.floor(r()*12)],job:['warrior','mage','hunter'][i],nation:s.nation,home:s.id,town:s.id,lv:2+Math.floor(r()*5),wins:0,quests:0,last:1,history:[],race:'human'});}});}
     D.adventurers.forEach(p=>{if(G.hires[p.id])return;const n=Math.floor((G.day-p.last)/7);if(n<=0)return;p.last+=n*7;p.wins+=n*(2+hstr(p.id)%4);p.quests+=n;p.lv=Math.min(99,p.lv+Math.floor(p.quests/3)-Math.floor((p.quests-n)/3));const places=W.sites.filter(s=>s.nation===p.nation&&s.fac&&s.fac.includes('tavern'));if(places.length)p.town=places[hstr(p.id+':'+Math.floor(p.quests/2))%places.length].id;const dungeons=W.sites.filter(s=>s.nation===p.nation&&s.type==='dungeon'&&s.lv<=p.lv+3);if(dungeons.length)p.history=[dungeons[hstr(p.id+':'+p.quests)%dungeons.length].name+'を探索',...p.history].slice(0,4);});return D.adventurers;
   },
-  adventurerMenu(){UI.open(s=>{s.head('冒険者名鑑');const a=this.adventurers().slice().sort((a,b)=>b.lv-a.lv||b.quests-a.quests);s.p('<small>主人公とは独立して7日ごとに活動。酒場で仲間にできる。雇った冒険者は独立活動を終了する。</small>');a.forEach(p=>s.card('<b>'+esc(p.name)+'</b> Lv'+p.lv+' '+esc(DB.jobs[p.job].name)+'<br><small>'+(G.hires[p.id]?'加入済':esc(W.byId[p.town]?.name||'旅先'))+'・勝利 '+p.wins+'・依頼 '+p.quests+'<br>'+p.history.map(esc).join('、')+'</small>'));});},
+  adventurerMenu(){UI.open(s=>{s.head('冒険者名鑑');const a=this.adventurers().slice().sort((a,b)=>b.lv-a.lv||b.quests-a.quests);s.p('<small>7日単位で独立活動し、職業修練・転職・装備更新・パーティ結成を行う。酒場で雇うと活動を終了し、職歴と装備を引き継ぐ。</small>');a.forEach(p=>s.card('<b>'+esc(p.name)+'</b> Lv'+p.lv+' '+esc(DB.jobs[p.job].name)+'<br><small>'+(G.hires[p.id]?'加入済':esc(W.byId[p.town]?.name||'旅先'))+'・勝利 '+p.wins+'・依頼 '+p.quests+'<br>パーティ: '+(p.partyName?esc(p.partyName)+'（'+p.partyMembers.map(esc).join('、')+'）':'単独')+'<br>装備: '+Object.values(p.gear||{}).filter(Boolean).map(id=>esc(item(id)?.name||id)).join(' / ')+'<br>職歴: '+Object.entries(p.jobs||{}).map(([id,lv])=>esc(DB.jobs[id]?.name||id)+'★'+lv).join('・')+'<br>'+[...(p.careerLog||[]),...p.history].map(esc).join('、')+'</small>'));});},
   applyChild(c,kd){if(!kd||c.sl34education)return;c.sl34education=true;Object.values(kd.education||{}).forEach(k=>{if(k==='combat'){c.base.str+=3;c.base.vit+=2;}if(k==='study'){c.base.int+=3;c.base.mp+=3;}if(k==='life'){c.base.luk+=3;c.base.agi+=2;}});},
   day(){const d=this.data();if(d.birthDue&&G.day>=d.birthDue){d.birthDue=0;if(G.spouse&&G.home&&G.kids.length<3){G.kids.push({name:'子ども'+(G.kids.length+1),born:G.day,unnamed:true});G.news=(G.news||[]).concat('新しい家族が生まれました。家族の記録で名前をつけられます。');}}if(G.tm&&TownMap.cur){const key=G.tm.id+(G.tm.in?':castle':'');const t=d.towns[key];if(t){Object.values(t.people).forEach(p=>this.advance(p,G.day));TownMap.cur.npcs.forEach(n=>{const p=this.person(n);if(p)this.appearance(n,p);});}}},
-  family(){UI.open(s=>{const d=this.data(),h=hero(),sp=G.spouse&&G.chars[G.spouse];s.head('家族と社会の記録');s.card('<b>'+esc(h.name)+'</b> '+age()+'歳・第'+Line.st().gen+'代<br><small>伴侶: '+(sp?esc(sp.name):'なし')+'・子ども '+G.kids.length+'人</small>');s.h('子どもの成長');if(G.flags.kid&&!G.kids.length)s.btn('赤ちゃんに名前をつける',async()=>{const n=await askText('子どもの名前','ルル',8);if(n&&!G.kids.length)G.kids.push({name:n,born:G.flags.kid});});G.kids.forEach(k=>{const days=Math.max(0,G.day-k.born);s.card('<b>'+esc(k.name)+'</b><br><small>生後 '+days+'日・'+(k.joined?'旅に同行中':days>=120?'旅立ち可能':'育成中')+'</small>');if(k.unnamed)s.btn('名前をつける',async()=>{const n=await askText('子どもの名前',k.name,8);if(n){k.name=n;delete k.unnamed;}});if(!k.joined&&days<120){k.education=k.education||{};const milestone=[30,60,90].find(x=>days>=x&&!k.education[x]);if(milestone)s.btn(milestone+'日目の教育方針',async()=>{const a=await ask('どんなことを教えますか?', [{l:'武術（力・守り）',v:'combat'},{l:'学問（賢さ・MP）',v:'study'},{l:'生活（運・速さ）',v:'life'}],{cancel:1});if(['combat','study','life'].includes(a))k.education[milestone]=a;});}if(k.education)s.p('<small>教育 '+Object.keys(k.education).length+'/3回・旅立ちの能力に反映</small>');});if(sp&&G.home&&G.kids.length>0&&G.kids.length<3){s.btn(d.birthDue?'出産予定日まで '+Math.max(0,d.birthDue-G.day)+'日':'新しい家族を迎える相談',async()=>{if(await yn('新しい家族を迎える準備を始めますか?（60日後）'))d.birthDue=G.day+60;},{dis:!!d.birthDue||G.day-G.kids[G.kids.length-1].born<120});}s.h('家系の記録');d.families.slice().reverse().forEach(f=>s.card('第'+f.gen+'代 '+esc(f.hero)+'・伴侶 '+esc(f.spouse||'なし')+'<br><small>子: '+f.kids.map(esc).join('、')+'</small>'));s.btn('既存の系譜・後継者',()=>Line.open());s.h('国ごとの社会的地位');W.nations.forEach((n,i)=>s.card(esc(n.name)+'　'+NOBLE[nobleRank(i)][0]+'<br><small>功績 '+fmt(G.rep[i]||0)+'・'+(G.bounty[i]?'賞金首 '+fmt(G.bounty[i])+'G':'犯罪の手配なし')+'</small>'));});}
+  family(){UI.open(s=>{const d=this.data(),h=hero(),sp=G.spouse&&G.chars[G.spouse];s.head('家族と社会の記録');s.card('<b>'+esc(h.name)+'</b> '+age()+'歳・第'+Line.st().gen+'代<br><small>伴侶: '+(sp?esc(sp.name):'なし')+'・子ども '+G.kids.length+'人</small>');s.h('子どもの成長');if(G.flags.kid&&!G.kids.length)s.btn('赤ちゃんに名前をつける',async()=>{const n=await askText('子どもの名前','ルル',8);if(n&&!G.kids.length)G.kids.push({name:n,born:G.flags.kid});});G.kids.forEach(k=>{const days=Math.max(0,G.day-k.born);s.card('<b>'+esc(k.name)+'</b><br><small>生後 '+days+'日・'+(k.joined?'旅に同行中':days>=120?'旅立ち可能':'育成中')+'</small>');if(k.unnamed)s.btn('名前をつける',async()=>{const n=await askText('子どもの名前',k.name,8);if(n){k.name=n;delete k.unnamed;}});if(!k.joined&&days<120){k.education=k.education||{};const milestone=[30,60,90].find(x=>days>=x&&!k.education[x]);if(milestone)s.btn(milestone+'日目の教育方針',async()=>{const a=await ask('どんなことを教えますか?', [{l:'武術（力・守り）',v:'combat'},{l:'学問（賢さ・MP）',v:'study'},{l:'生活（運・速さ）',v:'life'}],{cancel:1});if(['combat','study','life'].includes(a))k.education[milestone]=a;});}if(k.education)s.p('<small>教育 '+Object.keys(k.education).length+'/3回・旅立ちの能力に反映</small>');});if(sp&&G.home&&G.kids.length>0&&G.kids.length<3){s.btn(d.birthDue?'出産予定日まで '+Math.max(0,d.birthDue-G.day)+'日':'新しい家族を迎える相談',async()=>{if(await yn('新しい家族を迎える準備を始めますか?（60日後）'))d.birthDue=G.day+60;},{dis:!!d.birthDue||G.day-G.kids[G.kids.length-1].born<120});}s.h('家系の記録');d.families.slice().reverse().forEach(f=>s.card('第'+f.gen+'代 '+esc(f.hero)+'・伴侶 '+esc(f.spouse||'なし')+'<br><small>子: '+f.kids.map(esc).join('、')+'<br>継承した店: '+(f.properties||[]).map(esc).join('、')+(f.home?'<br>継承した自宅: '+esc(W.byId[f.home]?.name||f.home):'')+'</small>'));s.btn('既存の系譜・後継者',()=>Line.open());s.h('国ごとの社会的地位');W.nations.forEach((n,i)=>s.card(esc(n.name)+'　'+NOBLE[nobleRank(i)][0]+'<br><small>功績 '+fmt(G.rep[i]||0)+'・'+(G.bounty[i]?'賞金首 '+fmt(G.bounty[i])+'G':'犯罪の手配なし')+'</small>'));});}
 };
 {
   const g=TownMap.gen,gc=TownMap.genCastle;TownMap.gen=function(s){return Life34.attach(s,g.call(this,s));};TownMap.genCastle=function(s){return Life34.attach(s,gc.call(this,s));};
@@ -9365,7 +9365,79 @@ const Life34={
   TownMap.wander=function(){const M=this.cur;if(!M||TEST||!G||!G.tm||!M.npcs.length)return;M.lifeCursor=(M.lifeCursor||0)%M.npcs.length;for(let i=0;i<Math.min(4,M.npcs.length);i++){const n=M.npcs[M.lifeCursor++%M.npcs.length],p=Life34.person(n);if(n.st||n.tw||!p||p.special)continue;Life34.step(M,n,Life34.target(M,n,p));}};
   const d=newDay;newDay=function(){const r=d();Life34.day();return r;};
   const hires=Tavern.hires;Tavern.hires=function(s){return hires.call(this,s).concat(Life34.adventurers().filter(p=>p.town===s.id&&!G.hires[p.id]).map(p=>({key:p.id,name:p.name,sex:p.sex,emoji:p.sex==='f'?'👩':'🧑',job:p.job,lv:p.lv,pers:p.pers,race:p.race,fee:p.lv*80+100})));};
-  const succ=Line.succeed;Line.succeed=async function(x,h,t){const d=Life34.data(),old={gen:Line.st().gen,hero:hero().name,spouse:G.spouse&&G.chars[G.spouse]?G.chars[G.spouse].name:'',kids:G.kids.map(k=>k.name)};const r=await succ.call(this,x,h,t);if(r){d.families.push(old);d.birthDue=0;}return r;};
+  const succ=Line.succeed;Line.succeed=async function(x,h,t){const d=Life34.data(),old={gen:Line.st().gen,hero:hero().name,spouse:G.spouse&&G.chars[G.spouse]?G.chars[G.spouse].name:'',kids:G.kids.map(k=>k.name),properties:G.props.map(p=>p.name),home:G.home?G.home.town:null};const r=await succ.call(this,x,h,t);if(r){d.families.push(old);d.birthDue=0;}return r;};
+}
+
+/* SL 3/4 follow-through: quality at manufacture, living adventurer companies,
+   and rank-dependent town events. All additions migrate lazily. */
+SL34.forgeQuality=function(id,skill,roll,critical=false){
+  const it=item(id);if(!it||it.type!=='equip')return id;
+  const score=Math.max(0,Math.min(100,skill*.38+Math.max(0,it.tier)*1.5+roll*36+(critical?12:0)));
+  const q=score>=88?4:score>=68?3:score>=48?2:score>=26?1:0;
+  const k=this.qualityKey(id,q);return k&&item(k)?k:id;
+};
+Object.assign(Life34,{
+  progress(p){
+    p.baseJob=p.baseJob||p.job;
+    p.jobs=p.jobs||{};p.careerLog=p.careerLog||[];
+    const q=Math.max(0,p.quests|0),base=p.baseJob;
+    const rank=(n)=>Math.max(1,Math.min(10,1+Math.floor(n/3)));
+    p.jobs[base]=Math.max(p.jobs[base]||1,rank(q));
+    if(base==='hunter'&&q>=24)p.jobs.traveler=Math.max(p.jobs.traveler||1,rank(q-24));
+    const target=base==='warrior'?'swordsman':base==='mage'?(hstr(p.id)%2?'firemage':'icemage'):base==='hunter'?'ranger':null;
+    if(target&&p.job===base){const j=DB.jobs[target];if(j&&j.cond.length===0&&j.req.every(group=>group.some(id=>(p.jobs[id]||0)>=REQLV))){p.job=target;p.careerLog.push('依頼'+q+'件の経験で'+j.name+'に転職');}}
+    if(p.job!==base){const gate=base==='hunter'?24+3*(REQLV-1):3*(REQLV-1);p.jobs[p.job]=Math.max(p.jobs[p.job]||1,rank(Math.max(0,q-gate)));}
+    const c={job:p.job,kind:'human'},t=clamp(eqTier(p.lv)-1,0,11),plus=Math.min(3,Math.floor(q/40)),quality=Math.min(3,Math.floor(q/28));
+    const [w,b]=starterGear(c,t),items={w,b,h:'hl'+t,s:'sh'+t},gear={};
+    Object.entries(items).forEach(([slot,id])=>{if(id&&canEquip(c,item(id))){const k=SL34.qualityKey(id,quality,plus);if(k&&item(k))gear[slot]=k;}});
+    if(JSON.stringify(p.gear)!==JSON.stringify(gear)){
+      if(p.gear)p.careerLog.push('Lv'+p.lv+'で武具を更新（'+TIER_M[t]+'級）');
+      p.gear=gear;
+    }
+    p.careerLog=p.careerLog.slice(-8);
+  },
+  companies(a){
+    const groups={};
+    a.forEach(p=>{p.partyId=null;p.partyName=null;p.partyMembers=[];if(!G.hires[p.id]&&p.quests>=3)(groups[p.home]||(groups[p.home]=[])).push(p);});
+    Object.entries(groups).forEach(([home,members])=>{
+      if(members.length<2)return;
+      members.sort((a,b)=>a.id.localeCompare(b.id));const lead=members[0],name=(W.byId[home]?.name||'旅')+'の遠征隊';
+      members.forEach(p=>{p.partyId='sl34company:'+home;p.partyName=name;p.partyMembers=members.map(x=>x.name);p.town=lead.town;});
+    });
+  },
+  onHire(c,h){
+    const p=this.data().adventurers.find(p=>p.id===h.key);
+    if(!p)return;
+    const job=c.job;
+    Object.entries(p.jobs||{}).forEach(([id,lv])=>{if(!DB.jobs[id])return;const j=DB.jobs[id],n=clamp(lv,1,10),old=c.jobs[id];if(!old||old.lv<n)c.jobs[id]={lv:n,p:Math.ceil(JOBPTS[n-1]*JOBTM[j.tier])};c.job=id;learnJobSkills(c);});
+    c.job=job;
+    Object.entries(p.gear||{}).forEach(([slot,id])=>{const it=item(id);if(it&&it.slot===slot&&canEquip(c,it))c.eq[slot]=id;});
+    c.sl34Career=(p.careerLog||[]).slice();
+    p.partyId=null;p.partyName=null;p.partyMembers=[];
+    fullHeal(c);
+  },
+  socialPlan(s){
+    const rank=nobleRank(s.nation),titles=['地域の手伝い','従士の奉仕','騎士の巡回支援','男爵の施し','子爵の職人支援','伯爵の奨学会','侯爵の評議会','公爵の慈善祭'];
+    return {rank,name:titles[rank],cost:rank===0?0:rank*125,rep:Math.min(6,rank+1),time:90+rank*15};
+  },
+  socialAvailable(s){
+    const data=this.data();data.socialVisits=data.socialVisits||{};
+    const last=data.socialVisits[s.nation];return last===undefined||G.day-last>=30;
+  },
+  attend(s){
+    const a=this.socialPlan(s);
+    if(!this.socialAvailable(s)||G.gold<a.cost)return false;
+    this.data().socialVisits[s.nation]=G.day;
+    G.gold-=a.cost;addRep(s.nation,a.rep);addMin(a.time);return true;
+  },
+  socialEvent(s){
+    const a=this.socialPlan(s);
+    UI.open(sc=>{sc.head(a.name,NOBLE[a.rank][0]);sc.p('地域の住民との交流。30日につき1回、国ごとの身分に応じた活動を行える。');sc.btn('参加する',async()=>{if(await yn(a.name+'に参加しますか?')){const ok=this.attend(s);await say(ok?'交流が深まった。功績+'+a.rep:'資金が不足しているか、すでに参加している。');}},{dis:!this.socialAvailable(s)||G.gold<a.cost,sub:fmt(a.cost)+'G・'+a.time+'分・功績+'+a.rep});});
+  }
+});
+{
+  const oldAdventurers=Life34.adventurers;
+  Life34.adventurers=function(){const a=oldAdventurers.call(this);a.forEach(p=>{if(!G.hires[p.id])this.progress(p);});this.companies(a);return a;};
 }
 
 function boot() {
