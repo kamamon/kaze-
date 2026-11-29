@@ -11,7 +11,7 @@ const SL34 = {
     ['sl34_shadow','無影の射手',3,'T','thief+hunter;sl34aim>=30','0,0,3,-1,5,0,3','aim@1,venom@3,volley@5,sl34_aim@9','crit:9,eva:6','狩人と盗賊の技術を融合する。'],
     ['sl34_forge','戦工匠',3,'K','smith+warrior;sl34forge>=20','3,-1,4,3,-1,1,1','forgefire@1,sharpen@4,pierce@6,sl34_pierce@9','craft:24,phys:8','鍛冶と戦闘を両立する複合職。'],
     ['sl34_sage','巡礼賢者',3,'M','mage+priest;sl34nations>=3','0,5,-2,1,1,5,2','heal2@1,mb2@3,barrier@5,sl34_heal@9','mag:8,heal:12','世界を巡りながら魔法と治癒を研究する。'],
-    ['sl34_sea','潮風の商船長',3,'C','merchant+sailor;ship;sl34trade>=15','3,0,2,2,2,1,3','shanty@1,hook@3,tsunami@6,sl34_volley@9','trade:12,gold:12,fish:15','海運と交易を兼ねる複合職。'],
+    ['sl34_sea','潮風の商船長',3,'C','merchant+sailor;ship;sl34trade>=15000','3,0,2,2,2,1,3','shanty@1,hook@3,tsunami@6,sl34_volley@9','trade:12,gold:12,fish:15','海運と交易を兼ねる複合職。'],
     ['sl34_medic','森の救命師',3,'P','herbalist+hunter;sl34heal>=40','2,3,0,1,3,4,2','cureAll@1,healA1@3,panacea@6,sl34_rain@9','heal:16,gather:12','薬草と野外救護の複合職。'],
     ['sl34_chef','祝祭宮廷料理長',3,'K','cook+merchant;sl34craft>=35','3,1,1,2,1,3,4','quickmeal@1,feast@4,cheer@6,sl34_heal@9','craft:18,income:8','料理と商才を備えた宮廷料理長。'],
     ['sl34_fist','烈心の武聖',4,'F','fighter+warrior;sl34punch>=50;arena>=2','4,-1,5,2,5,0,1','punch@1,charge2@4,sl34_punch@7,sl34_sweep@10','crit:12,phys:10','闘技場と拳の経験から開く固有の武術。'],
@@ -58,10 +58,10 @@ const SL34 = {
 };
 {
   const f0=genBase;genBase=function(){const b=f0();SL34.evolutions.forEach(e=>{const a=b.skills[e[0]];if(!a)throw Error('Missing evolution '+e[0]);b.skills[e[1]]=Object.assign({},a,{id:e[1],name:e[2],pow:Math.round(+a.pow*e[5]),mp:+a.mp+e[6],desc:''});});SL34.jobs.forEach(j=>{b.jobs[j[0]]={id:j[0],name:j[1],tier:j[2],cat:j[3],req:j[4],mod:j[5],skills:j[6],pas:j[7],desc:j[8]};});return b;};
-  Object.assign(COND_JP,{sl34cast:'攻撃魔法使用回数',sl34heal:'回復・蘇生使用回数',sl34aim:'狙い撃ち使用回数',sl34punch:'正拳突き使用回数',sl34forge:'鍛冶回数',sl34trade:'交易回数',sl34craft:'製作回数',sl34farm:'収穫回数',sl34nations:'訪問した国',sl34heirs:'主人公の世代継承回数'});
+  Object.assign(COND_JP,{sl34cast:'攻撃魔法使用回数',sl34heal:'回復・蘇生使用回数',sl34aim:'狙い撃ち使用回数',sl34punch:'正拳突き使用回数',sl34forge:'鍛冶回数',sl34trade:'交易利益(G)',sl34craft:'製作回数',sl34farm:'収穫回数',sl34nations:'訪問した国',sl34heirs:'主人公の世代継承回数'});
   const cv=condVal;condVal=function(k,c){return k.startsWith('sl34')?SL34.cond(k,c):cv(k,c);};
   const cj=canJob;canJob=function(c,j){if((j.id==='sl34_chronicler'||j.id==='sl34_hero')&&c.id!==G.hero&&c.job!==j.id)return false;return cj(c,j);};
-  const it0=item;item=function(key){if(!key||typeof key!=='string')return it0(key);const m=key.match(/^([^+~]+)\+(\d+)~q([1-4])$/);if(!m)return it0(key);if(ITEMC[key])return ITEMC[key];const n=+m[2],q=+m[3];if(n>20)return null;const b=it0(n?m[1]+'+'+n:m[1]);if(!b||b.type!=='equip')return null;const r=Object.assign({},b,{id:key,baseId:m[1],plus:n,quality:q,name:'['+SL34.quality[q]+'] '+b.name});['atk','def','int','agi','luk','hp','mp'].forEach(k=>{if(r[k]>0)r[k]=Math.ceil(r[k]*(1+SL34.qualityRate[q]));});r.desc=equipText(r)+'・品質:'+SL34.quality[q];return ITEMC[key]=r;};
+  const it0=item;item=function(key){if(!key||typeof key!=='string')return it0(key);const m=key.match(/^([^+~]+)\+(\d+)~q([1-4])$/);if(!m)return it0(key);if(ITEMC[key])return ITEMC[key];const n=+m[2],q=+m[3];if(n>999)return null;const b=it0(n?m[1]+'+'+n:m[1]);if(!b||b.type!=='equip')return null;const r=Object.assign({},b,{id:key,baseId:m[1],plus:n,quality:q,name:'['+SL34.quality[q]+'] '+b.name});['atk','def','int','agi','luk','hp','mp'].forEach(k=>{if(r[k]>0)r[k]=Math.ceil(r[k]*(1+SL34.qualityRate[q]));});r.desc=equipText(r)+'・品質:'+SL34.quality[q];return ITEMC[key]=r;};
   const st0=st;st=function(c){const r=st0(c),a=SL34.set(c);[['atk',a.atk],['def',a.def],['int',a.int],['agi',a.agi],['mhp',a.hp],['mmp',a.mp]].forEach(([k,v])=>{if(v)r[k]=Math.floor(r[k]*(1+v/100));});return r;};
   const w0=WMast.win;WMast.win=function(){w0.call(this);P().forEach(c=>SL34.weaponWin(c));};
   const wd=WMast.dmg;WMast.dmg=function(c){const w=SL34.wt(c);return wd.call(this,c)*(1+(w?SL34.weaponRank(c,w)*.02:0));};
