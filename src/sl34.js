@@ -29,6 +29,7 @@ const SL34 = {
   ],
   data(c){if(!c.sl34||c.sl34.v!==1)c.sl34={v:1,uses:{},weapon:{},builds:[],cast:0,heal:0};const d=c.sl34;d.uses=d.uses||{};d.weapon=d.weapon||{};if(!Array.isArray(d.builds))d.builds=[];if(d.builds.length>5)d.builds.length=5;return d;},
   job(id){return this.jobs.find(j=>j[0]===id);},
+  equipRule(j){const extra={sl34_spellblade:'st|R|0',sl34_guardian:'st|R|1',sl34_shadow:'bw||0',sl34_forge:'sw|H|1',sl34_sage:'hm,sp|L|1',sl34_sea:'sw,sp,bw||1',sl34_medic:'bw,dg||1',sl34_chef:'fn||1',sl34_fist:'sw||0',sl34_warden:'hm|H|1',sl34_chronicler:'bw||0',sl34_hero:'st|R|1'}[j.id],base=(JOBEQ[j.cat]||JOBEQ.S).split('|');if(!extra)return base.join('|');const e=extra.split('|'),merge=(a,b)=>Array.from(new Set(a.split(',').concat(b.split(',')).filter(Boolean))).join(',');return [merge(base[0],e[0]),merge(base[1],e[1]),base[2]==='1'||e[2]==='1'?'1':'0'].join('|');},
   visible(j){return !this.job(j.id)||!G||Object.values(G.chars).some(c=>c.kind!=='monster'&&(c.jobs[j.id]||canJob(c,j)));},
   cond(k,c){const d=this.data(c);switch(k){case 'sl34cast':return d.cast||0;case 'sl34heal':return d.heal||0;case 'sl34aim':return d.uses.aim||0;case 'sl34punch':return d.uses.punch||0;case 'sl34forge':return G.life.forge||0;case 'sl34trade':return G.stat.trade||0;case 'sl34craft':return G.stat.craft||0;case 'sl34farm':return G.life.farm||0;case 'sl34nations':return visitedNations();case 'sl34heirs':return c.id===G.hero?G.stat.heirs||0:0;default:return 0;}},
   count(c,sk){if(!c||!sk||c.kind==='monster')return;const d=this.data(c);d.uses[sk.id]=Math.min(99999,(d.uses[sk.id]||0)+1);if(sk.kind==='m')d.cast=(d.cast||0)+1;if(sk.kind==='h'||sk.kind==='r')d.heal=(d.heal||0)+1;this.checkEvolution(c);},
@@ -77,21 +78,21 @@ const Life34={
     const r=this.random(id+':'+gen),R=a=>a[Math.floor(r()*a.length)],special=['guard','sailor','king','minister','queen','maid'].includes(n.k),kid=n.k==='kid'&&!prior,sex=prior?(r()<.5?'m':'f'):n.k==='f'||n.k==='maid'||n.k==='queen'?'f':n.k==='kid'?(r()<.5?'m':'f'):'m',a=kid?5+Math.floor(r()*10):prior?18+Math.floor(r()*12):n.k==='old'?58+Math.floor(r()*12):19+Math.floor(r()*37);
     const role=n.k==='merchant'?this.roles[2]:n.k==='sailor'?['sailor','航海','port']:n.k==='guard'?['warrior','警備','castle']:kid?['commoner','勉強','house']:special?['commoner',NPC_JP[n.k]||n.k,'castle']:R(this.roles);
     const name=(sex==='f'?R(NAMES_F):R(NAMES_M))+'・'+['リ','ノ','ヴァ','ル','ネ','ト'][hstr(id)%6];
-    return {id,gen,name,sex,born:day-a*360,life:72+Math.floor(r()*23),job:role[0],work:role[1],fac:role[2],pers:R(Object.keys(PERS)),race:n.race||'human',kind:n.k,special,trust:0,talkDay:0,last:day,career:Math.max(0,(a-16)*4),wealth:40+Math.floor(r()*400),home:[n.hx,n.hy],family:'',friends:[],history:prior?[prior.name+'の家系を継承']:['この町で育った'],past:prior?(prior.past||[]).concat([{name:prior.name,gen:prior.gen,age:Math.floor((day-prior.born)/360)}]).slice(-5):[]};
+    return {id,gen,name,sex,born:day-a*360-Math.floor(r()*360),life:72+Math.floor(r()*23),job:role[0],work:role[1],fac:role[2],pers:R(Object.keys(PERS)),race:n.race||'human',kind:n.k,special,trust:0,talkDay:0,last:day,career:Math.max(0,(a-16)*4),wealth:40+Math.floor(r()*400),home:[n.hx,n.hy],family:'',friends:[],history:prior?[prior.name+'の家系を継承']:['この町で育った'],past:prior?(prior.past||[]).concat([{name:prior.name,gen:prior.gen,age:Math.floor((day-prior.born)/360)}]).slice(-5):[]};
   },
   attach(s,M){
     const D=this.data(),key=s.id+(M.inC?':castle':'');let town=D.towns[key];if(!town)town=D.towns[key]={site:s.id,people:{},last:G.day};const fresh=!Object.keys(town.people).length;
     M.npcs.forEach(n=>{const id=key+':'+n.k+':'+n.hx+':'+n.hy;let p=town.people[id];if(!p)p=town.people[id]=this.profile(n,id,1,1);this.advance(p,G.day);n.lifeId=id;n.lifeTown=key;this.appearance(n,p);});
     if(fresh){const ps=Object.values(town.people).filter(p=>!p.special),ad=ps.filter(p=>p.kind!=='kid'),kids=ps.filter(p=>p.kind==='kid'),unpaired=new Set(ad.map(p=>p.id));let serial=0;
-      ad.forEach(p=>{if(!unpaired.has(p.id))return;unpaired.delete(p.id);p.family=key+':family:'+serial++;const mate=ad.find(q=>unpaired.has(q.id)&&q.sex!==p.sex&&Math.abs(this.age(p)-this.age(q))<=15);if(mate){unpaired.delete(mate.id);mate.family=p.family;}});
+      ad.forEach(p=>{if(!unpaired.has(p.id))return;unpaired.delete(p.id);p.family=key+':family:'+serial++;const mate=ad.find(q=>unpaired.has(q.id)&&q.sex!==p.sex&&Math.abs(this.age(p)-this.age(q))<=15);if(mate){unpaired.delete(mate.id);mate.family=p.family;p.partner=mate.id;mate.partner=p.id;}});
       ad.forEach((p,i)=>p.friends=ad.filter(a=>a.id!==p.id&&a.family!==p.family).filter((a,j)=>j%3===i%3).slice(0,3).map(a=>a.id));
-      kids.forEach((p,i)=>{const eligible=ad.filter(q=>this.age(q)-this.age(p)>=18);p.family=(eligible.length?eligible[i%eligible.length].family:ad[0]?.family)||key+':family:child';p.friends=kids.filter(a=>a.id!==p.id).slice(0,2).map(a=>a.id);});
+      kids.forEach((p,i)=>{const eligible=ad.filter(q=>this.age(q)-this.age(p)>=18);p.family=(eligible.length?eligible[i%eligible.length].family:ad[0]?.family)||key+':family:child';p.parents=eligible.filter(q=>q.family===p.family).map(q=>({id:q.id,gen:q.gen}));p.friends=kids.filter(a=>a.id!==p.id).slice(0,2).map(a=>a.id);});
     }
     town.last=G.day;return M;
   },
   advance(p,day){if(day<=p.last)return;const a=Math.floor((day-p.born)/360);
     if(!p.special&&a>=p.life){const at=p.born+p.life*360,old=Object.assign({},p),n={k:p.kind,hx:p.home[0],hy:p.home[1],race:p.race};const q=this.profile(n,p.id,p.gen+1,at,old);q.family=old.family;q.friends=old.friends;Object.assign(p,q);this.advance(p,day);return;}
-    const cycles=Math.floor((day-p.born)/7)-Math.floor((p.last-p.born)/7);p.career=Math.min(9999,p.career+Math.max(0,cycles));p.wealth=Math.min(999999,p.wealth+Math.max(0,cycles)*(2+hstr(p.id)%7));
+    const adult=p.born+16*360,retire=p.born+65*360,cycles=Math.max(0,Math.floor((Math.min(day,retire)-adult)/7)-Math.floor((Math.max(p.last,adult)-adult)/7)),oldCareer=p.career;p.career=Math.min(9999,p.career+cycles);p.wealth=Math.min(999999,p.wealth+cycles*(2+hstr(p.id)%7));[[15,'一人前になった'],[60,'熟練者になった'],[180,'地域の名士になった']].forEach(([v,txt])=>{if(oldCareer<v&&p.career>=v)p.history.push(txt);});if(p.last<retire&&day>=retire)p.history.push('65歳で日々の仕事を退いた');p.history=p.history.slice(-8);
     if(p.kind==='kid'&&a>=16&&p.job==='commoner'){const role=this.roles[hstr(p.id)%this.roles.length];p.job=role[0];p.work=role[1];p.fac=role[2];p.history.push('16歳で'+role[1]+'の道へ進んだ');}p.last=day;
   },
   person(n){const t=this.data().towns[n.lifeTown];return t&&t.people[n.lifeId];},
@@ -101,11 +102,11 @@ const Life34={
   appearance(n,p){if(p.special)return;const a=this.age(p),stage=a<16?'kid':a>=65?'old':p.sex==='f'?'f':'m',tag=p.gen+':'+stage;if(n.lifeLook===tag)return;n.lifeLook=tag;const o=npcLook(hstr(p.id+':'+p.gen),stage);if(p.race!=='human'&&RACE[p.race])Race.dress(o,p.race,a<16?'k':p.sex);n.o=o;},
   describe(p){const R=RACE[p.race];return esc(p.name)+'<br><small>'+this.age(p)+'歳・'+esc(R?R.name:p.race)+'・'+esc(PERS[p.pers][0])+'・'+esc(DB.jobs[p.job]?DB.jobs[p.job].name:p.job)+'<br>'+esc(this.status(p))+'・'+esc(this.schedule(p)[0])+'・親密度 '+p.trust+'/100・第'+p.gen+'代</small>';},
   social(p){if(p.talkDay!==G.day){p.talkDay=G.day;p.trust=Math.min(100,p.trust+2);}},
-  familyOf(p,t){return Object.values(t.people).filter(q=>q.id!==p.id&&q.family&&q.family===p.family).map(q=>{const gap=this.age(q)-this.age(p);return esc(q.name)+(gap>=18?'（親世代）':gap<=-18?'（子世代）':'（同世代）');});},
+  familyOf(p,t){return Object.values(t.people).filter(q=>q.id!==p.id&&q.family&&q.family===p.family).map(q=>{const gap=this.age(q)-this.age(p);const spouse=p.partner===q.id&&q.partner===p.id,par=(p.parents||[]).some(x=>x.id===q.id&&x.gen===q.gen),child=(q.parents||[]).some(x=>x.id===p.id&&x.gen===p.gen);return esc(q.name)+(spouse?'（伴侶）':par?'（親）':child?'（子）':gap>=18?'（親世代）':gap<=-18?'（子世代）':'（同世代）');});},
   async talk(n,original){const p=this.person(n);if(!p||p.special)return original();this.advance(p,G.day);this.appearance(n,p);this.social(p);const t=this.data().towns[n.lifeTown],s=W.byId[t.site],rep=G.rep[s.nation]||0;
     const line=p.trust>=60?'また会えてうれしい。':p.trust>=20?'旅の調子はどう？':rep>=150?'お名前は聞いています。':'こんにちは、旅の方。';
     const a=await ask('<b>'+esc(p.name)+'</b>\n「'+line+'」\n<small>'+this.age(p)+'歳・'+esc(p.work)+'・'+esc(this.schedule(p)[0])+'・親密度 '+p.trust+'</small>',[{l:'話す・噂を聞く',v:'talk'},{l:'生活や家族を知る',v:'profile'},{l:'いやし草を贈る',v:'gift',dis:!have('herb')||p.giftDay===G.day}],{cancel:1});
-    if(a==='talk')await original();
+    if(a==='talk')await original(this.age(p)<16?'kid':this.age(p)>=65?'old':p.sex==='f'?'f':'m');
     if(a==='profile')await say(this.describe(p)+'\n家族・同じ世帯: '+(this.familyOf(p,t).join('、')||'なし')+'\n友人: '+(p.friends.map(id=>t.people[id]).filter(Boolean).map(q=>esc(q.name)).join('、')||'なし')+'\n経歴: '+p.history.map(esc).join('、')+(p.past.length?'\n先代: '+p.past.map(q=>esc(q.name)).join('、'):''));
     if(a==='gift'&&p.giftDay!==G.day&&take('herb')){p.giftDay=G.day;p.trust=Math.min(100,p.trust+5);addMin(5);await say('「ありがとう！」\n親密度が上がった。');}
     if(p.trust>=40&&!p.recognized){p.recognized=true;addRep(s.nation,2);toast('地域での信頼が広がった（功績+2）');}
@@ -128,7 +129,7 @@ const Life34={
 };
 {
   const g=TownMap.gen,gc=TownMap.genCastle;TownMap.gen=function(s){return Life34.attach(s,g.call(this,s));};TownMap.genCastle=function(s){return Life34.attach(s,gc.call(this,s));};
-  const t=TownMap.talk;TownMap.talk=function(n){return Life34.talk(n,()=>t.call(this,n));};
+  const t=TownMap.talk;TownMap.talk=function(n){return Life34.talk(n,k=>t.call(this,k?Object.assign({},n,{k}):n));};
   TownMap.wander=function(){const M=this.cur;if(!M||TEST||!G||!G.tm||!M.npcs.length)return;M.lifeCursor=(M.lifeCursor||0)%M.npcs.length;for(let i=0;i<Math.min(4,M.npcs.length);i++){const n=M.npcs[M.lifeCursor++%M.npcs.length],p=Life34.person(n);if(n.st||n.tw||!p||p.special)continue;Life34.step(M,n,Life34.target(M,n,p));}};
   const d=newDay;newDay=function(){const r=d();Life34.day();return r;};
   const hires=Tavern.hires;Tavern.hires=function(s){return hires.call(this,s).concat(Life34.adventurers().filter(p=>p.town===s.id&&!G.hires[p.id]).map(p=>({key:p.id,name:p.name,sex:p.sex,emoji:p.sex==='f'?'👩':'🧑',job:p.job,lv:p.lv,pers:p.pers,race:p.race,fee:p.lv*80+100})));};
